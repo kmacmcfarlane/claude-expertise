@@ -37,7 +37,9 @@ Or browse: `/plugin` → Discover tab.
 
 The marketplace `name` field is `expertise`. Like any marketplace name it suffixes every
 plugin-data directory (`goa-expertise`, `musubi-tuner-expertise`, …), so it is treated as
-frozen once machines have registered it.
+frozen once machines have registered it. **Both this name and the repo name
+`claude-expertise` are provisional pending operator review — nothing has registered this
+marketplace yet.** Delete this sentence at confirmation.
 
 ## Structure
 
