@@ -1,0 +1,74 @@
+# claude-expertise
+
+**Make Claude good at a specific stack.** One plugin per body of domain knowledge — install
+the stacks you actually work in, and leave the rest.
+
+This repository is a Claude Code plugin marketplace for the **expertise family**: *content
+plugins*, whose whole substance is knowledge the agent loads when the work calls for it.
+Its sibling marketplace, [kmacmcfarlane/claude-plugins](https://github.com/kmacmcfarlane/claude-plugins),
+carries the **harness capabilities** — plugins that shape the development loop itself and may
+register hooks, a status line, or settings writes. That repo's README holds the canonical
+doctrine both marketplaces are measured against; this one does not restate it.
+
+**No plugin here ships hooks, a status line, or a settings write — ever.** That is the point
+of the split: the harness-behavior quarantine (doctrine principle 3) stops being a rule
+someone has to remember and becomes a property of the repository. A content marketplace
+simply has nowhere to put a hook.
+
+## Catalog
+
+| Plugin | Stack / aim | What it gives you |
+|---|---|---|
+| `goa` | Goa v3 (Go) | Design-first API development — DSL design, code generation, HTTP/gRPC transports, error handling, security, interceptors |
+| `playwright` | Playwright | End-to-end browser testing — test authoring, configuration, running suites, debugging failures |
+| `musubi-tuner` | kohya's musubi-tuner | LoRA training and inference for video/image models — dataset setup, pre-caching, training, inference, VRAM optimization |
+| `ai-scripts` | the [ai-scripts](https://github.com/kmacmcfarlane/ai-scripts) repo | Project context for its Python CLI utilities — captioning, model fetching, token counting, embeddings, rare-token generation |
+
+## Setup
+
+Add the marketplace, then install the stacks you want:
+
+```bash
+/plugin marketplace add kmacmcfarlane/claude-expertise
+/plugin install goa@expertise
+```
+
+Or browse: `/plugin` → Discover tab.
+
+The marketplace `name` field is `expertise`. Like any marketplace name it suffixes every
+plugin-data directory (`goa-expertise`, `musubi-tuner-expertise`, …), so it is treated as
+frozen once machines have registered it.
+
+## Structure
+
+```
+claude-expertise/
+├── .claude-plugin/
+│   └── marketplace.json         # Plugin index (points to ./plugins/)
+├── plugins/
+│   ├── ai-scripts/
+│   ├── goa/
+│   ├── musubi-tuner/
+│   └── playwright/
+└── README.md                    # This file — the catalog
+```
+
+Skills are authored in place under `plugins/<plugin>/skills/<skill>/`. Per-plugin trees are
+deliberately not listed here; the catalog above is the front door.
+
+## Contributing a new expertise pack
+
+1. It must be **pure stack or tool knowledge** — "make Claude good at X". Anything that
+   alters harness behavior belongs in the harness marketplace instead.
+2. New stack → new plugin (never stretch an existing plugin's description to cover it).
+3. Add `plugins/<name>/.claude-plugin/plugin.json` and
+   `plugins/<name>/skills/<name>/SKILL.md`, then add the catalog row and the
+   `marketplace.json` entry **in the same commit**.
+
+---
+
+**Provenance.** These plugins were factored out of
+[kmacmcfarlane/claude-plugins](https://github.com/kmacmcfarlane/claude-plugins) in September
+2026; `goa`, `playwright`, and `musubi-tuner` were skills inside its `claude-kit` plugin and
+`ai-scripts` was a standalone plugin there. Content moved byte-identical. History predating
+this repository lives in that repo's git log.

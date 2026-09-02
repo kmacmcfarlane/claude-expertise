@@ -1,0 +1,9 @@
+{
+  "name": "playwright",
+  "description": "End-to-end browser testing with Playwright — test authoring, configuration, running suites, and debugging failures.",
+  "author": {
+    "name": "Kyle McFarlane"
+  },
+  "homepage": "https://github.com/kmacmcfarlane/claude-expertise",
+  "repository": "https://github.com/kmacmcfarlane/claude-expertise"
+}

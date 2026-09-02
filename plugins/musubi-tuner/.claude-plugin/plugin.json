@@ -1,0 +1,9 @@
+{
+  "name": "musubi-tuner",
+  "description": "LoRA training and inference with kohya's musubi-tuner — dataset setup, pre-caching, training commands, inference, and VRAM optimization.",
+  "author": {
+    "name": "Kyle McFarlane"
+  },
+  "homepage": "https://github.com/kmacmcfarlane/claude-expertise",
+  "repository": "https://github.com/kmacmcfarlane/claude-expertise"
+}

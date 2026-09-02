@@ -1,0 +1,29 @@
+{
+  "name": "expertise",
+  "description": "Expertise packs for Claude Code — one plugin per stack, pure domain knowledge, no hooks.",
+  "owner": {
+    "name": "Kyle McFarlane"
+  },
+  "plugins": [
+    {
+      "name": "goa",
+      "source": "./plugins/goa",
+      "description": "Design-first API development with the Goa v3 framework for Go — DSL design, code generation, HTTP/gRPC transports, error handling, security, and interceptors."
+    },
+    {
+      "name": "playwright",
+      "source": "./plugins/playwright",
+      "description": "End-to-end browser testing with Playwright — test authoring, configuration, running suites, and debugging failures."
+    },
+    {
+      "name": "musubi-tuner",
+      "source": "./plugins/musubi-tuner",
+      "description": "LoRA training and inference with kohya's musubi-tuner — dataset setup, pre-caching, training commands, inference, and VRAM optimization."
+    },
+    {
+      "name": "ai-scripts",
+      "source": "./plugins/ai-scripts",
+      "description": "Project context for ai-scripts — Python CLI utilities for AI tasks (captioning, model fetching, token counting, embeddings, rare token generation)."
+    }
+  ]
+}

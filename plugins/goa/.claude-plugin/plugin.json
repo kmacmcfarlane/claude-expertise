@@ -1,0 +1,9 @@
+{
+  "name": "goa",
+  "description": "Design-first API development with the Goa v3 framework for Go — DSL design, code generation, HTTP/gRPC transports, error handling, security, and interceptors.",
+  "author": {
+    "name": "Kyle McFarlane"
+  },
+  "homepage": "https://github.com/kmacmcfarlane/claude-expertise",
+  "repository": "https://github.com/kmacmcfarlane/claude-expertise"
+}
