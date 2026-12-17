@@ -1,10 +1,12 @@
 # claude-expertise
 
-**Make Claude good at a specific stack.** One plugin per body of domain knowledge — install
-the stacks you actually work in, and leave the rest.
+**Make Claude good at a specific stack.** One plugin per domain or tool — install the stacks
+you actually work in, and leave the rest.
 
-This repository is a Claude Code plugin marketplace for the **expertise family**: *content
-plugins*, whose whole substance is knowledge the agent loads when the work calls for it.
+This repository, [kmacmcfarlane/claude-expertise](https://github.com/kmacmcfarlane/claude-expertise),
+is a Claude Code plugin marketplace for the **expertise family**: *content plugins*, whose
+substance is knowledge, procedures and helper scripts the agent loads when the work calls
+for them. A plugin here may ship scripts.
 Its sibling marketplace, [kmacmcfarlane/claude-plugins](https://github.com/kmacmcfarlane/claude-plugins),
 carries the **harness capabilities** — plugins that shape the development loop itself and may
 register hooks, a status line, or settings writes. That repo's README holds the canonical
@@ -29,17 +31,18 @@ simply has nowhere to put a hook.
 Add the marketplace, then install the stacks you want:
 
 ```bash
-/plugin marketplace add kmacmcfarlane/claude-expertise
-/plugin install goa@expertise
+claude plugin marketplace add kmacmcfarlane/claude-expertise
+claude plugin install goa@expertise
 ```
 
-Or browse: `/plugin` → Discover tab.
+Or, inside a session: `/plugin marketplace add kmacmcfarlane/claude-expertise`, then
+`/plugin` → Discover tab.
 
 The marketplace `name` field is `expertise`. Like any marketplace name it suffixes every
 plugin-data directory (`goa-expertise`, `musubi-tuner-expertise`, …), so it is treated as
-frozen once machines have registered it. **Both this name and the repo name
-`claude-expertise` are provisional pending operator review — nothing has registered this
-marketplace yet.** Delete this sentence at confirmation.
+frozen once machines have registered it. **Only the marketplace name `expertise` is
+provisional, pending operator review; the repo name `claude-expertise` is final.** Delete
+this sentence at confirmation.
 
 ## Structure
 
@@ -52,20 +55,26 @@ claude-expertise/
 │   ├── goa/
 │   ├── musubi-tuner/
 │   └── playwright/
+├── tests/                       # The repo's check: python3 -m unittest discover -s tests -q
+├── CLAUDE.md                    # Rules for changing this public repo
+├── LICENSE
 └── README.md                    # This file — the catalog
 ```
 
-Skills are authored in place under `plugins/<plugin>/skills/<skill>/`. Per-plugin trees are
+Skills are authored in place under `plugins/<plugin>/skills/<skill>/`, with optional
+`references/`, `scripts/` and `assets/`. Per-plugin trees are
 deliberately not listed here; the catalog above is the front door.
 
 ## Contributing a new expertise pack
 
-1. It must be **pure stack or tool knowledge** — "make Claude good at X". Anything that
-   alters harness behavior belongs in the harness marketplace instead.
+1. It must be **content** — knowledge, procedures and helper scripts for a domain or tool,
+   "make Claude good at X". Never hooks or settings: anything that alters harness behavior
+   belongs in the harness marketplace instead.
 2. New stack → new plugin (never stretch an existing plugin's description to cover it).
 3. Add `plugins/<name>/.claude-plugin/plugin.json` and
    `plugins/<name>/skills/<name>/SKILL.md`, then add the catalog row and the
-   `marketplace.json` entry **in the same commit**.
+   `marketplace.json` entry **in the same commit**. [CLAUDE.md](CLAUDE.md) has the rules,
+   including what may never be committed to this public repo.
 
 ---
 
