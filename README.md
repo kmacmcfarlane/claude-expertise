@@ -19,12 +19,12 @@ simply has nowhere to put a hook.
 
 ## Catalog
 
-| Plugin | Stack / aim | What it gives you |
-|---|---|---|
-| `goa` | Goa v3 (Go) | Design-first API development — DSL design, code generation, HTTP/gRPC transports, error handling, security, interceptors |
-| `playwright` | Playwright | End-to-end browser testing — test authoring, configuration, running suites, debugging failures |
-| `musubi-tuner` | kohya's musubi-tuner | LoRA training and inference for video/image models — dataset setup, pre-caching, training, inference, VRAM optimization |
-| `ai-scripts` | the [ai-scripts](https://github.com/kmacmcfarlane/ai-scripts) repo | Project context for its Python CLI utilities — captioning, model fetching, token counting, embeddings, rare-token generation |
+| Plugin | Stack / aim | What it gives you | Depends on |
+|---|---|---|---|
+| `goa` | Goa v3 (Go) | Design-first API development — DSL design, code generation, HTTP/gRPC transports, error handling, security, interceptors | goa (external, required) |
+| `playwright` | Playwright | End-to-end browser testing — test authoring, configuration, running suites, debugging failures | node (external, required) |
+| `musubi-tuner` | kohya's musubi-tuner | LoRA training and inference for video/image models — dataset setup, pre-caching, training, inference, VRAM optimization | musubi-tuner (external, required) |
+| `ai-scripts` | the [ai-scripts](https://github.com/kmacmcfarlane/ai-scripts) repo | Project context for its Python CLI utilities — captioning, model fetching, token counting, embeddings, rare-token generation | ai-scripts (external, required) |
 
 ## Setup
 
@@ -32,17 +32,15 @@ Add the marketplace, then install the stacks you want:
 
 ```bash
 claude plugin marketplace add kmacmcfarlane/claude-expertise
-claude plugin install goa@expertise
+claude plugin install goa@kmac-expertise
 ```
 
 Or, inside a session: `/plugin marketplace add kmacmcfarlane/claude-expertise`, then
 `/plugin` → Discover tab.
 
-The marketplace `name` field is `expertise`. Like any marketplace name it suffixes every
-plugin-data directory (`goa-expertise`, `musubi-tuner-expertise`, …), so it is treated as
-frozen once machines have registered it. **Only the marketplace name `expertise` is
-provisional, pending operator review; the repo name `claude-expertise` is final.** Delete
-this sentence at confirmation.
+The marketplace `name` field is `kmac-expertise`, so plugins install as
+`<plugin>@kmac-expertise`. Like any marketplace name it suffixes every plugin-data directory
+(`goa-kmac-expertise`, `musubi-tuner-kmac-expertise`, …), so it is frozen: never rename it.
 
 ## Structure
 

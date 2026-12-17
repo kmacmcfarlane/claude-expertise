@@ -1,5 +1,5 @@
 {
-  "name": "expertise",
+  "name": "kmac-expertise",
   "description": "Expertise packs for Claude Code: one plugin per domain or tool, with knowledge, procedures and helper scripts; never hooks or settings.",
   "owner": {
     "name": "Kyle McFarlane"
@@ -23,7 +23,7 @@
     {
       "name": "ai-scripts",
       "source": "./plugins/ai-scripts",
-      "description": "Project context for the ai-scripts repo's Python CLI tools: captioning, model fetching, token counting, embeddings."
+      "description": "Project context for the ai-scripts repo's Python CLI tools: captioning, model fetching, token counting, embeddings (external, required: ai-scripts)."
     }
   ]
 }
