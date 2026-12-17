@@ -18,7 +18,8 @@ included, and stays there once pushed.
   (`/home/<user>/…`, `/Users/…`), private or employer repo and project names, personal use
   cases, or real customer or personal data. Write generic placeholders instead: `<inference-host>`, `<user>`,
   `path/to/model`, `my-project`. An example that needs a host uses `localhost` or a
-  placeholder.
+  placeholder. This rule covers file content and commit messages; the commit author
+  identity (name and email) comes from the operator's git config and is allowed.
 - **Before every commit**, read the staged diff (`git diff --cached`) and the commit
   message for all of the above, including commit-message trailers: no `Claude-Session:` or
   other link to a private session or tool. Run the Claude Code source check below over
