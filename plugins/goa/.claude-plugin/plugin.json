@@ -1,6 +1,6 @@
 {
   "name": "goa",
-  "description": "Design-first API development with the Goa v3 framework for Go — DSL design, code generation, HTTP/gRPC transports, error handling, security, and interceptors.",
+  "description": "Design-first Go APIs with the Goa v3 framework: DSL design, code generation, HTTP and gRPC transports, security (external, required: goa).",
   "author": {
     "name": "Kyle McFarlane"
   },

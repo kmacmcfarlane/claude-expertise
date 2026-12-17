@@ -1,6 +1,6 @@
 {
   "name": "expertise",
-  "description": "Expertise packs for Claude Code — one plugin per stack, pure domain knowledge, no hooks.",
+  "description": "Expertise packs for Claude Code: one plugin per domain or tool, with knowledge, procedures and helper scripts; never hooks or settings.",
   "owner": {
     "name": "Kyle McFarlane"
   },
@@ -8,22 +8,22 @@
     {
       "name": "goa",
       "source": "./plugins/goa",
-      "description": "Design-first API development with the Goa v3 framework for Go — DSL design, code generation, HTTP/gRPC transports, error handling, security, and interceptors."
+      "description": "Design-first Go APIs with the Goa v3 framework: DSL design, code generation, HTTP and gRPC transports, security (external, required: goa)."
     },
     {
       "name": "playwright",
       "source": "./plugins/playwright",
-      "description": "End-to-end browser testing with Playwright — test authoring, configuration, running suites, and debugging failures."
+      "description": "End-to-end browser testing with Playwright: writing, configuring, running and debugging test suites (external, required: node)."
     },
     {
       "name": "musubi-tuner",
       "source": "./plugins/musubi-tuner",
-      "description": "LoRA training and inference with kohya's musubi-tuner — dataset setup, pre-caching, training commands, inference, and VRAM optimization."
+      "description": "LoRA training and inference with kohya's musubi-tuner: datasets, pre-caching, training commands, VRAM tuning (external, required: musubi-tuner)."
     },
     {
       "name": "ai-scripts",
       "source": "./plugins/ai-scripts",
-      "description": "Project context for ai-scripts — Python CLI utilities for AI tasks (captioning, model fetching, token counting, embeddings, rare token generation)."
+      "description": "Project context for the ai-scripts repo's Python CLI tools: captioning, model fetching, token counting, embeddings."
     }
   ]
 }

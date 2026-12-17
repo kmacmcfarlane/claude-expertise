@@ -1,0 +1,142 @@
+"""The marketplace's shape checks (CLAUDE.md § Plugin descriptions, § Placement and content).
+
+The plugin menu shows a plugin's whole description, and a long one overflows it. For every
+plugins/*/.claude-plugin/plugin.json and every .claude-plugin/marketplace.json entry:
+
+- the summary, the text before the first " (", is at most SUMMARY_MAX characters;
+- the whole description is at most TOTAL_MAX characters;
+- the plugin.json description and the marketplace.json entry's are identical;
+- every plugin directory is listed in marketplace.json, and every entry has a directory;
+- no plugin ships hooks: no hooks/ directory, no hooks.json and no settings.json anywhere
+  in its tree.
+
+Each check is a plain function returning a list of problems, and one test runs it over the
+real files. Standard library only. Run from the repo root:
+
+    python3 -m unittest discover -s tests -q
+"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+MARKETPLACE = REPO / ".claude-plugin" / "marketplace.json"
+PLUGINS = REPO / "plugins"
+
+SUMMARY_MAX = 120
+TOTAL_MAX = 420
+
+
+def summary(desc):
+    """The summary sentence: the text before the first ' ('."""
+    return desc.split(" (", 1)[0]
+
+
+def marketplace_entries():
+    return {p["name"]: p for p in json.loads(MARKETPLACE.read_text())["plugins"]}
+
+
+def plugin_dirs():
+    return sorted(d.name for d in PLUGINS.iterdir() if d.is_dir())
+
+
+def plugin_description(name):
+    return json.loads(
+        (PLUGINS / name / ".claude-plugin" / "plugin.json").read_text())["description"]
+
+
+def all_descriptions():
+    """(where, description) for every plugin.json and every marketplace entry."""
+    out = [(f"plugins/{n}/.claude-plugin/plugin.json", plugin_description(n))
+           for n in plugin_dirs()]
+    out += [(f"marketplace.json:{n}", e["description"])
+            for n, e in marketplace_entries().items()]
+    return out
+
+
+def check_summary(where, desc):
+    n = len(summary(desc))
+    return [f"{where}: summary is {n} chars, over {SUMMARY_MAX}"] if n > SUMMARY_MAX else []
+
+
+def check_total(where, desc):
+    n = len(desc)
+    return [f"{where}: description is {n} chars, over {TOTAL_MAX}"] if n > TOTAL_MAX else []
+
+
+def check_identical(name, plugin_desc, market_desc):
+    if plugin_desc != market_desc:
+        return [f"{name}: plugin.json and marketplace.json descriptions differ"]
+    return []
+
+
+def check_listed(dirs, entries):
+    problems = [f"plugins/{d} is not listed in marketplace.json"
+                for d in sorted(set(dirs) - set(entries))]
+    problems += [f"marketplace.json lists {e}, which has no plugins/{e} directory"
+                 for e in sorted(set(entries) - set(dirs))]
+    for name, entry in entries.items():
+        if entry.get("source") != f"./plugins/{name}":
+            problems.append(f"marketplace.json:{name}: source is not ./plugins/{name}")
+    return problems
+
+
+def check_no_harness(plugin_root):
+    """A content plugin never ships hooks or settings."""
+    problems = []
+    for p in sorted(plugin_root.rglob("*")):
+        rel = p.relative_to(plugin_root.parent)
+        if p.is_dir() and p.name == "hooks":
+            problems.append(f"{rel}: a hooks directory")
+        elif p.is_file() and p.name in ("hooks.json", "settings.json"):
+            problems.append(f"{rel}: a {p.name}")
+    return problems
+
+
+class Descriptions(unittest.TestCase):
+    def test_summary_length(self):
+        problems = [x for w, d in all_descriptions() for x in check_summary(w, d)]
+        self.assertEqual(problems, [])
+
+    def test_total_length(self):
+        problems = [x for w, d in all_descriptions() for x in check_total(w, d)]
+        self.assertEqual(problems, [])
+
+    def test_plugin_json_equals_marketplace(self):
+        entries = marketplace_entries()
+        problems = [x for n in plugin_dirs() if n in entries
+                    for x in check_identical(n, plugin_description(n),
+                                             entries[n]["description"])]
+        self.assertEqual(problems, [])
+
+    def test_every_plugin_listed_and_every_entry_present(self):
+        self.assertEqual(check_listed(plugin_dirs(), marketplace_entries()), [])
+
+    def test_no_hooks_or_settings(self):
+        problems = [x for n in plugin_dirs() for x in check_no_harness(PLUGINS / n)]
+        self.assertEqual(problems, [])
+
+
+class Checks(unittest.TestCase):
+    """Each check fails a bad input, so a passing scan above means something."""
+
+    def test_checks_catch_bad_input(self):
+        self.assertTrue(check_summary("x", "a" * (SUMMARY_MAX + 1)))
+        self.assertFalse(check_summary("x", "a" * SUMMARY_MAX + " (external, required: b)"))
+        self.assertTrue(check_total("x", "a" * (TOTAL_MAX + 1)))
+        self.assertTrue(check_identical("x", "a", "b"))
+        self.assertTrue(check_listed(["a", "b"], {"a": {"source": "./plugins/a"}}))
+        self.assertTrue(check_listed(["a"], {"a": {"source": "./plugins/a"},
+                                             "c": {"source": "./plugins/c"}}))
+        self.assertTrue(check_listed(["a"], {"a": {"source": "./elsewhere"}}))
+        for bad in ("hooks/x.py", "hooks.json", "skills/s/settings.json"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "p"
+                (root / bad).parent.mkdir(parents=True, exist_ok=True)
+                (root / bad).write_text("{}")
+                self.assertTrue(check_no_harness(root), bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

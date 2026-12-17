@@ -1,6 +1,6 @@
 {
   "name": "ai-scripts",
-  "description": "Project context for ai-scripts — Python CLI utilities for AI tasks (captioning, model fetching, token counting, embeddings, rare token generation).",
+  "description": "Project context for the ai-scripts repo's Python CLI tools: captioning, model fetching, token counting, embeddings.",
   "author": {
     "name": "Kyle McFarlane"
   },

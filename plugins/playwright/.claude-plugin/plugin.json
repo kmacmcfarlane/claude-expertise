@@ -1,6 +1,6 @@
 {
   "name": "playwright",
-  "description": "End-to-end browser testing with Playwright — test authoring, configuration, running suites, and debugging failures.",
+  "description": "End-to-end browser testing with Playwright: writing, configuring, running and debugging test suites (external, required: node).",
   "author": {
     "name": "Kyle McFarlane"
   },
