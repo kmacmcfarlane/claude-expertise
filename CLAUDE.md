@@ -1,8 +1,8 @@
 # claude-expertise
 
-A Claude Code plugin marketplace of **expertise packs**: content plugins that make Claude
-good at a domain or tool. [README.md](README.md) is the catalog and the install guide; this
-file carries the rules for changing the repo.
+A Claude Code plugin marketplace of **expertise packs**, named `kmac-expertise`: content
+plugins that make Claude good at a domain or tool. [README.md](README.md) is the catalog and
+the install guide; this file carries the rules for changing the repo.
 
 ## This repo is PUBLIC
 
@@ -13,20 +13,40 @@ included, and stays there once pushed.
   string, not even an expired one, and not in an example. Where text must point at one,
   name its path and key (for example "the `HF_TOKEN` entry in your shell's env file"),
   never its value.
-- **Never commit details of a private setup**: host names, IP addresses, user names, ssh
-  details (hosts, ports, key names, config), home paths (`/home/<user>/…`, `/Users/…`),
-  private or employer repo and project names, personal use cases, or real customer or
-  personal data. Write generic placeholders instead: `<inference-host>`, `<user>`,
+- **Never commit details of a private setup**: host names, IP addresses, user names, email
+  addresses, ssh details (hosts, ports, key names, config), home paths
+  (`/home/<user>/…`, `/Users/…`), private or employer repo and project names, personal use
+  cases, or real customer or personal data. Write generic placeholders instead: `<inference-host>`, `<user>`,
   `path/to/model`, `my-project`. An example that needs a host uses `localhost` or a
   placeholder.
 - **Before every commit**, read the staged diff (`git diff --cached`) and the commit
-  message for all of the above, and run the Claude Code source check below over both.
+  message for all of the above, including commit-message trailers: no `Claude-Session:` or
+  other link to a private session or tool. Run the Claude Code source check below over
+  both, and the private-strings check below.
   A text scan cannot read a binary file, and a compiled `.pyc` embeds the absolute path of
   its source, so also check that `git diff --cached --numstat` shows no binary file (a `-`
   count) and that `git ls-files | grep -E '\.pyc$|__pycache__'` prints nothing.
   `.gitignore` keeps out `__pycache__/`, `*.pyc` and `.claude/`.
-- **Before every push**, read everything the push would publish:
-  `git log -p main --not --remotes`.
+- **Before every push**, read everything the push would publish,
+  `git log -p main --not --remotes`, and check that
+  `git log --format=%B main --not --remotes | grep -i 'Claude-Session'` prints nothing.
+- **Private strings.** A local list of strings that must never be published (host names,
+  user names, private project names) may sit at
+  `$(git rev-parse --path-format=absolute --git-common-dir)/info/private-denylist`, one per
+  line, never committed. Grep the same text with it as `cc_scan` does; a missing list is a
+  warning, not a pass or a failure:
+
+  ```bash
+  private_scan() {  # bash; text on stdin; prints matching lines
+    local list; list="$(git rev-parse --path-format=absolute --git-common-dir)/info/private-denylist"
+    if grep -q '[^[:space:]]' "$list" 2>/dev/null; then
+      grep -niF -f <(grep -v '^[[:space:]]*$' "$list")
+    else
+      echo "private_scan: no private-denylist at $list; read the text yourself" >&2
+    fi
+  }
+  { git diff --cached -U0 | grep '^+'; printf '%s\n' "$MSG"; } | private_scan
+  ```
 - **Push only on the operator's word.** Committing locally is not consent to publish.
 - **On a leak**, stop. If it has not left this machine, rebuild the branch without it (a
   soft reset to the merge base and one clean recommit), never a fix commit on top. If it
@@ -69,8 +89,11 @@ cc_scan() {  # bash; text on stdin; prints candidate lines to read, nothing when
   if gd=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
     deny="$gd/info/claude-code-denylist"
     if ! grep -q '[^[:space:]]' "$deny" 2>/dev/null; then
-      deny="$(git -C "$(dirname "$gd")/../claude-plugins" \
-        rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/info/claude-code-denylist"
+      local pgd
+      if pgd=$(git -C "$(dirname "$gd")/../claude-plugins" \
+          rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+        deny="$pgd/info/claude-code-denylist"
+      fi
     fi
   else
     echo "cc_scan: not in a git repo; deny-list not consulted" >&2
@@ -132,8 +155,8 @@ A plugin's `description` is one summary sentence in plain words, about 100 chara
 120 at most, then, only where a real external tool is required, a names-only dependency
 clause such as `(external, required: llama.cpp)`; 420 characters in all at most. The
 plugin.json and marketplace.json descriptions are identical. Why: the plugin menu shows the
-whole description, and a long one overflows it (claude-plugins CLAUDE.md § Plugin
-descriptions).
+whole description, and a long one overflows it (claude-plugins CLAUDE.md § Conventions,
+Plugin descriptions).
 
 ## Check
 
