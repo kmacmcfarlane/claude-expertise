@@ -7,8 +7,10 @@ plugins/*/.claude-plugin/plugin.json and every .claude-plugin/marketplace.json e
 - the whole description is at most TOTAL_MAX characters;
 - the plugin.json description and the marketplace.json entry's are identical;
 - every plugin directory is listed in marketplace.json, and every entry has a directory;
-- no plugin ships hooks: no hooks/ directory, no hooks.json and no settings.json anywhere
-  in its tree.
+- no plugin ships hooks, monitors or settings: no hooks/ or monitors/ directory, no
+  hooks.json and no settings.json anywhere in its tree, and no `hooks`, `monitors` or
+  `experimental.monitors` key in its plugin.json or its marketplace.json entry, where a
+  manifest can declare them inline (https://code.claude.com/docs/en/plugins-reference).
 
 Each check is a plain function returning a list of problems, and one test runs it over the
 real files. Standard library only. Run from the repo root:
@@ -82,16 +84,38 @@ def check_listed(dirs, entries):
     return problems
 
 
+HARNESS_DIRS = ("hooks", "monitors")
+HARNESS_KEYS = ("hooks", "monitors")
+
+
 def check_no_harness(plugin_root):
-    """A content plugin never ships hooks or settings."""
+    """A content plugin never ships hooks, monitors or settings in its tree."""
     problems = []
     for p in sorted(plugin_root.rglob("*")):
         rel = p.relative_to(plugin_root.parent)
-        if p.is_dir() and p.name == "hooks":
-            problems.append(f"{rel}: a hooks directory")
+        if p.is_dir() and p.name in HARNESS_DIRS:
+            problems.append(f"{rel}: a {p.name} directory")
         elif p.is_file() and p.name in ("hooks.json", "settings.json"):
             problems.append(f"{rel}: a {p.name}")
     return problems
+
+
+def check_manifest_keys(where, manifest):
+    """A plugin.json or marketplace entry declares no hooks or monitors inline."""
+    problems = [f"{where}: a {k!r} key" for k in HARNESS_KEYS if k in manifest]
+    experimental = manifest.get("experimental")
+    if isinstance(experimental, dict) and "monitors" in experimental:
+        problems.append(f"{where}: an 'experimental.monitors' key")
+    return problems
+
+
+def all_manifests():
+    """(where, manifest) for every plugin.json and every marketplace entry."""
+    out = [(f"plugins/{n}/.claude-plugin/plugin.json",
+            json.loads((PLUGINS / n / ".claude-plugin" / "plugin.json").read_text()))
+           for n in plugin_dirs()]
+    out += [(f"marketplace.json:{n}", e) for n, e in marketplace_entries().items()]
+    return out
 
 
 class Descriptions(unittest.TestCase):
@@ -117,6 +141,10 @@ class Descriptions(unittest.TestCase):
         problems = [x for n in plugin_dirs() for x in check_no_harness(PLUGINS / n)]
         self.assertEqual(problems, [])
 
+    def test_no_hooks_or_monitors_in_manifests(self):
+        problems = [x for w, m in all_manifests() for x in check_manifest_keys(w, m)]
+        self.assertEqual(problems, [])
+
 
 class Checks(unittest.TestCase):
     """Each check fails a bad input, so a passing scan above means something."""
@@ -130,12 +158,18 @@ class Checks(unittest.TestCase):
         self.assertTrue(check_listed(["a"], {"a": {"source": "./plugins/a"},
                                              "c": {"source": "./plugins/c"}}))
         self.assertTrue(check_listed(["a"], {"a": {"source": "./elsewhere"}}))
-        for bad in ("hooks/x.py", "hooks.json", "skills/s/settings.json"):
+        for bad in ("hooks/x.py", "hooks.json", "skills/s/settings.json", "monitors/m.json"):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "p"
                 (root / bad).parent.mkdir(parents=True, exist_ok=True)
                 (root / bad).write_text("{}")
                 self.assertTrue(check_no_harness(root), bad)
+        self.assertFalse(check_manifest_keys("x", {"name": "a", "description": "b"}))
+        self.assertTrue(check_manifest_keys("x", {"hooks": "./hooks/hooks.json"}))
+        self.assertTrue(check_manifest_keys("x", {"hooks": {"PreToolUse": []}}))
+        self.assertTrue(check_manifest_keys("x", {"monitors": []}))
+        self.assertTrue(check_manifest_keys("x", {"experimental": {"monitors": []}}))
+        self.assertFalse(check_manifest_keys("x", {"experimental": {}}))
 
 
 if __name__ == "__main__":
