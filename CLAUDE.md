@@ -21,6 +21,10 @@ included, and stays there once pushed.
   placeholder.
 - **Before every commit**, read the staged diff (`git diff --cached`) and the commit
   message for all of the above, and run the Claude Code source check below over both.
+  A text scan cannot read a binary file, and a compiled `.pyc` embeds the absolute path of
+  its source, so also check that `git diff --cached --numstat` shows no binary file (a `-`
+  count) and that `git ls-files | grep -E '\.pyc$|__pycache__'` prints nothing.
+  `.gitignore` keeps out `__pycache__/`, `*.pyc` and `.claude/`.
 - **Before every push**, read everything the push would publish:
   `git log -p main --not --remotes`.
 - **Push only on the operator's word.** Committing locally is not consent to publish.
@@ -133,10 +137,10 @@ descriptions).
 
 ## Check
 
-Run before every commit, from the repo root:
+Run before every commit, from the repo root, without writing bytecode:
 
 ```bash
-python3 -m unittest discover -s tests -q
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
 ```
 
 It holds the description lengths, the two description copies, the marketplace listing

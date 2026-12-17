@@ -55,7 +55,7 @@ claude-expertise/
 │   ├── goa/
 │   ├── musubi-tuner/
 │   └── playwright/
-├── tests/                       # The repo's check: python3 -m unittest discover -s tests -q
+├── tests/                       # The repo's check (see CLAUDE.md § Check)
 ├── CLAUDE.md                    # Rules for changing this public repo
 ├── LICENSE
 └── README.md                    # This file — the catalog
