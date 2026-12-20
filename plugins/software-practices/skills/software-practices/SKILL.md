@@ -35,7 +35,8 @@ and the reference file differ, the reference file wins.
 ### Adding a principle
 
 Each principle gets one file, `references/<short-name>.md`, and one row in the table
-above; the row says when to read the file, not what the principle says. A principle file has these sections, in this order:
+above; the row says when to read the file, not what the principle says. A principle file
+has these sections, in this order:
 
 - **Statement**: the principle in one sentence.
 - **What it covers**: the terms it uses, defined, with examples.
@@ -60,12 +61,13 @@ configuration already holds the upload limit, also 25.
 3. **Exceptions.** Checking in the browser saves uploading a large file only to have it
    rejected, but that needs the value in the client, not a second copy of it: the client
    can read the limit from the server at load time, or from a constant generated from the
-   server config. No justification fits.
+   server config. No justification fits. Had the build had no way to get the value, "the
+   tooling requires it" would fit, and the copy could stay, carrying a comment naming the
+   server config as the original, a test that fails when the two differ, and the rule
+   that the server wins.
 4. **Recommend.** Advise dropping the copy for one of those, naming the principle and the
    cost it predicts here: when the server limit is raised, the client keeps rejecting
-   files the server would accept. Had the build had no way to get the value (the tooling
-   requires it), the copy could stay, carrying a comment naming the server config as the
-   original, a test that fails when the two differ, and the rule that the server wins.
+   files the server would accept.
 5. **None fits.** Not reached here. Had the question been the colour of the upload
    button, no principle here would govern it, and the advice would say so.
 

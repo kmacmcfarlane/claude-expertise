@@ -75,7 +75,7 @@ stated:
 - **A different audience or form.** The fact must appear where its readers are, in a form
   the original cannot take, and a link is not enough; for example a short summary at the
   point of use. Keep it as short as the purpose allows, so there is less to drift; for a
-  rule, the restated-rule paragraph below says what a summary must carry.
+  rule, the summary item in the restated-rule list below says what a summary must carry.
 - **The tooling requires it.** A format or tool must have the value in its own place and
   cannot reference the original.
 
@@ -96,11 +96,16 @@ A rule can be restated in one of two ways:
   every scope-bearing noun, restriction and exception of the original; if it cannot,
   write a summary or point to the original instead.
 - **As a summary**, for readers to recognise when the original applies. A summary may
-  leave parts of the rule out, but it says it is a summary, points to the original, and
-  says the original wins where they differ. What it does state, it never states more
-  broadly than the original: it does not drop a scope-bearing noun or a restriction from
-  a part it keeps, so "the reviewer may approve its own fix" never becomes "anyone may
-  approve a fix".
+  leave parts of the rule out, but it says it is a summary, and like every justified copy
+  it carries the three things above: it points to the original, it is checked by being
+  reviewed against the original whenever the original changes, and it says the original
+  wins where they differ. What it does state, it never states more broadly than the
+  original: it does not drop a scope-bearing noun or a restriction from a part it keeps,
+  so "the reviewer may approve its own fix" never becomes "anyone may approve a fix"; and
+  it does not drop an exception from a part it keeps when that would widen the part, as a
+  prohibition stated without its exception forbids more than the original does, so
+  "never commit generated files, except the lockfile" never becomes "never commit
+  generated files".
 
 ## In practice
 
