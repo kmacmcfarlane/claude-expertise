@@ -25,6 +25,7 @@ simply has nowhere to put a hook.
 | `playwright` | Playwright | End-to-end browser testing — test authoring, configuration, running suites, debugging failures | node (external, required) |
 | `musubi-tuner` | kohya's musubi-tuner | LoRA training and inference for video/image models — dataset setup, pre-caching, training, inference, VRAM optimization | musubi-tuner (external, required) |
 | `ai-scripts` | the [ai-scripts](https://github.com/kmacmcfarlane/ai-scripts) repo | Project context for its Python CLI utilities — captioning, model fetching, token counting, embeddings, rare-token generation | ai-scripts (external, required) |
+| `software-practices` | Software development in general | Well-founded principles, each with its basis, scope and exceptions — starting with when a second source of truth is justified | none |
 
 ## Setup
 
@@ -52,7 +53,8 @@ claude-expertise/
 │   ├── ai-scripts/
 │   ├── goa/
 │   ├── musubi-tuner/
-│   └── playwright/
+│   ├── playwright/
+│   └── software-practices/
 ├── tests/                       # The repo's check (see CLAUDE.md § Check)
 ├── CLAUDE.md                    # Rules for changing this public repo
 ├── LICENSE

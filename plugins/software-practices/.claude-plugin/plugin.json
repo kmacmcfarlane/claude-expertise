@@ -1,0 +1,9 @@
+{
+  "name": "software-practices",
+  "description": "Well-founded principles for software development, each with its basis, its scope and when it does not apply.",
+  "author": {
+    "name": "Kyle McFarlane"
+  },
+  "homepage": "https://github.com/kmacmcfarlane/claude-expertise",
+  "repository": "https://github.com/kmacmcfarlane/claude-expertise"
+}
