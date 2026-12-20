@@ -9,14 +9,18 @@ subprocess, from its scripts directory, under the interpreter that runs this che
 
 so two plugins' same-named modules never share an interpreter, and no bytecode is written.
 Its stdin is /dev/null, so a suite that reads stdin gets end-of-file at once instead of
-blocking until the timeout. A suite that exits non-zero, or runs past TIMEOUT seconds, fails
-the check, with the last TAIL_LINES lines of its output in the failure message (a note says
-when lines were trimmed). The environment is passed through, so a suite's own switches (an
-env variable it reads) work here as they do when the suite is run by hand. No list of
-suites to keep in step: a new plugin's suite is found by the glob.
+blocking until the timeout. Each suite runs in its own session (process group); a suite
+that runs past TIMEOUT seconds has its whole group killed, so no process it started outlives
+the check (one that starts a session of its own leaves the group and is not reached). A
+suite that exits non-zero, or times out, fails the check, with the last TAIL_LINES lines of
+its output in the failure message (a note says when lines were trimmed). The environment
+is passed through, so a suite's own switches (an env variable it reads) work here as they
+do when the suite is run by hand. No list of suites to keep in step: a new plugin's suite
+is found by the glob.
 
 A test_*.py anywhere under plugins/ that no found suite would run (outside every suite
-directory, or in a subdirectory of one that unittest discovery does not enter) fails the
+directory, in a subdirectory of one that unittest discovery does not enter, or under a
+name that is not a valid module name, which discovery skips without a word) fails the
 check, naming the file and the path it belongs at, so a misplaced suite is never silently
 skipped.
 
@@ -25,9 +29,12 @@ Standard library only. Run from the repo root:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
 """
 import os
+import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -38,6 +45,7 @@ SUITE_GLOB = "*/skills/*/scripts/tests"
 SUITE_CONVENTION = "plugins/<name>/skills/<skill>/scripts/tests/test_*.py"
 TIMEOUT = 600
 TAIL_LINES = 200
+MODULE_NAME = re.compile(r"[_a-z]\w*$", re.IGNORECASE)  # unittest discovery's rule
 
 
 def find_suites(plugins_root):
@@ -48,7 +56,10 @@ def find_suites(plugins_root):
 
 def discovered_by(test_file, suite):
     """True when `unittest discover -s <suite>` would load test_file: it sits in the suite
-    directory, or in a subdirectory whose every level is a package (has __init__.py)."""
+    directory, or in a subdirectory whose every level is a package (has __init__.py), and
+    its name is a valid module name (discovery skips test_a-b.py without a word)."""
+    if not MODULE_NAME.match(test_file.stem):
+        return False
     try:
         rel = test_file.relative_to(suite)
     except ValueError:
@@ -64,7 +75,7 @@ def discovered_by(test_file, suite):
 def check_orphans(plugins_root, suites, rel_to):
     """A problem line for every test_*.py under plugins_root that no suite would run."""
     return [f"{f.relative_to(rel_to)}: no plugin suite runs this test file; "
-            f"put it at {SUITE_CONVENTION}"
+            f"put it at {SUITE_CONVENTION}, named as a valid module name"
             for f in sorted(plugins_root.rglob("test_*.py"))
             if f.is_file() and not any(discovered_by(f, s) for s in suites)]
 
@@ -86,18 +97,22 @@ def tail(output, n=TAIL_LINES):
 
 
 def run_suite(suite, timeout=TIMEOUT):
-    """Run one suite in its own subprocess, stdin from /dev/null; return (exit code,
-    combined output). The exit code is None when the suite ran past timeout seconds; the
-    output is then whatever it wrote before it was killed."""
+    """Run one suite in its own subprocess and session, stdin from /dev/null; return (exit
+    code, combined output). The exit code is None when the suite ran past timeout seconds:
+    its whole process group is then killed, and the output is whatever it wrote first."""
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    proc = subprocess.Popen(
+        [sys.executable, "-B", "-m", "unittest", "discover", "-s", suite.name, "-q"],
+        cwd=suite.parent, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True, start_new_session=True)
     try:
-        proc = subprocess.run(
-            [sys.executable, "-B", "-m", "unittest", "discover", "-s", suite.name, "-q"],
-            cwd=suite.parent, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-            text=True, timeout=timeout, check=False)
-    except subprocess.TimeoutExpired as e:
-        return None, text(e.stdout) + text(e.stderr)
-    return proc.returncode, proc.stdout + proc.stderr
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # The suite is not yet reaped, so its pid is still its group's id.
+        os.killpg(proc.pid, signal.SIGKILL)
+        out, err = proc.communicate()
+        return None, text(out) + text(err)
+    return proc.returncode, out + err
 
 
 def check_suite(where, suite, timeout=TIMEOUT):
@@ -133,6 +148,19 @@ def write_suite(plugins_root, plugin, body):
         "import unittest\n\n\nclass T(unittest.TestCase):\n"
         f"    def test_x(self):\n        {body}\n")
     return tests
+
+
+def alive(pid, wait=2.0):
+    """True when pid is still a live process after up to wait seconds; a zombie is gone."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+        if state in ("Z", "X") or time.monotonic() >= deadline:
+            return state not in ("Z", "X")
+        time.sleep(0.05)
 
 
 class Checks(unittest.TestCase):
@@ -185,22 +213,36 @@ class Checks(unittest.TestCase):
             (root / "d" / "tests").mkdir(parents=True)
             (root / "d" / "tests" / "test_y.py").write_text("")
             (root / "a" / "test_beside.py").write_text("")
+            (good / "test_a-b.py").write_text("")
             problems = check_orphans(root, find_suites(root), root)
-            self.assertEqual(len(problems), 3, "\n".join(problems))
+            self.assertEqual(len(problems), 4, "\n".join(problems))
             for name in ("a/skills/a/scripts/tests/loose/test_unreached.py",
+                         "a/skills/a/scripts/tests/test_a-b.py",
                          "d/tests/test_y.py", "a/test_beside.py"):
                 self.assertTrue(any(p.startswith(name) and SUITE_CONVENTION in p
                                     for p in problems), name)
 
-    def test_timeout_reports_partial_output(self):
+    def test_timeout_reports_partial_output_and_kills_its_processes(self):
+        # The suite starts a helper process, records its pid, prints, then hangs on it.
         with tempfile.TemporaryDirectory() as tmp:
+            pidfile = Path(tmp) / "helper.pid"
             suite = write_suite(
                 Path(tmp), "a",
-                "import time; print('partial output', flush=True); time.sleep(60)")
-            problems = check_suite("a", suite, timeout=3)
-            self.assertEqual(len(problems), 1)
-            self.assertIn("timed out after 3 s", problems[0])
-            self.assertIn("partial output", problems[0])
+                "import subprocess, sys; "
+                "p = subprocess.Popen("
+                "[sys.executable, '-c', 'import time; time.sleep(60)']); "
+                f"open({str(pidfile)!r}, 'w').write(str(p.pid)); "
+                "print('partial output', flush=True); p.wait()")
+            problems = check_suite("a", suite, timeout=2)
+            pid = int(pidfile.read_text())
+            try:
+                self.assertEqual(len(problems), 1)
+                self.assertIn("timed out after 2 s", problems[0])
+                self.assertIn("partial output", problems[0])
+                self.assertFalse(alive(pid), f"helper process {pid} outlived the check")
+            finally:
+                if alive(pid):
+                    os.kill(pid, signal.SIGKILL)
 
     def test_failure_output_is_trimmed_to_a_tail(self):
         with tempfile.TemporaryDirectory() as tmp:
