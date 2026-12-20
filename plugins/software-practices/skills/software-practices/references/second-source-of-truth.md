@@ -74,7 +74,8 @@ stated:
   record. Here divergence over time is the point.
 - **A different audience or form.** The fact must appear where its readers are, in a form
   the original cannot take, and a link is not enough; for example a short summary at the
-  point of use. Keep it as short as the purpose allows, so there is less to drift.
+  point of use. Keep it as short as the purpose allows, so there is less to drift; for a
+  rule, the restated-rule paragraph below says what a summary must carry.
 - **The tooling requires it.** A format or tool must have the value in its own place and
   cannot reference the original.
 
@@ -89,8 +90,17 @@ A justified second source still carries:
    a deliberate snapshot, in which case the snapshot is right for its version and the
    original is right for the present.
 
-A restated rule keeps every scope-bearing noun, restriction and exception of the
-original; if it cannot, point to the original instead of restating it.
+A rule can be restated in one of two ways:
+
+- **In full**, for readers to follow in place of the original. The restatement keeps
+  every scope-bearing noun, restriction and exception of the original; if it cannot,
+  write a summary or point to the original instead.
+- **As a summary**, for readers to recognise when the original applies. A summary may
+  leave parts of the rule out, but it says it is a summary, points to the original, and
+  says the original wins where they differ. What it does state, it never states more
+  broadly than the original: it does not drop a scope-bearing noun or a restriction from
+  a part it keeps, so "the reviewer may approve its own fix" never becomes "anyone may
+  approve a fix".
 
 ## In practice
 
