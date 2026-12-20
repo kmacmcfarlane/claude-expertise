@@ -7,6 +7,8 @@ plugins/*/.claude-plugin/plugin.json and every .claude-plugin/marketplace.json e
 - the whole description is at most TOTAL_MAX characters;
 - the plugin.json description and the marketplace.json entry's are identical;
 - every plugin directory is listed in marketplace.json, and every entry has a directory;
+- every plugin directory has a row in README.md's catalog table, and every row names a
+  plugin directory (CLAUDE.md § Layout: a new plugin adds its README catalog row);
 - no plugin ships hooks, monitors or settings: no hooks/ or monitors/ directory, no
   hooks.json and no settings.json anywhere in its tree, and no `hooks`, `monitors` or
   `experimental.monitors` key in its plugin.json or its marketplace.json entry, where a
@@ -18,6 +20,7 @@ real files. Standard library only. Run from the repo root:
     python3 -m unittest discover -s tests -q
 """
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +28,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 MARKETPLACE = REPO / ".claude-plugin" / "marketplace.json"
 PLUGINS = REPO / "plugins"
+README = REPO / "README.md"
 
 SUMMARY_MAX = 120
 TOTAL_MAX = 420
@@ -84,6 +88,23 @@ def check_listed(dirs, entries):
     return problems
 
 
+def catalog_rows(readme_text):
+    """Plugin names from the README's catalog table: the backticked first cell of each row
+    under the '## Catalog' heading, up to the next heading."""
+    section = re.search(r"^## Catalog\s*$(.*?)(?=^#{1,2} |\Z)", readme_text, re.M | re.S)
+    if not section:
+        return []
+    return re.findall(r"^\|\s*`([^`]+)`\s*\|", section.group(1), re.M)
+
+
+def check_catalog(dirs, rows):
+    problems = [f"plugins/{d} has no row in README.md's catalog"
+                for d in sorted(set(dirs) - set(rows))]
+    problems += [f"README.md's catalog lists {r}, which has no plugins/{r} directory"
+                 for r in sorted(set(rows) - set(dirs))]
+    return problems
+
+
 HARNESS_DIRS = ("hooks", "monitors")
 HARNESS_KEYS = ("hooks", "monitors")
 
@@ -137,6 +158,9 @@ class Descriptions(unittest.TestCase):
     def test_every_plugin_listed_and_every_entry_present(self):
         self.assertEqual(check_listed(plugin_dirs(), marketplace_entries()), [])
 
+    def test_every_plugin_in_readme_catalog(self):
+        self.assertEqual(check_catalog(plugin_dirs(), catalog_rows(README.read_text())), [])
+
     def test_no_hooks_or_settings(self):
         problems = [x for n in plugin_dirs() for x in check_no_harness(PLUGINS / n)]
         self.assertEqual(problems, [])
@@ -158,6 +182,13 @@ class Checks(unittest.TestCase):
         self.assertTrue(check_listed(["a"], {"a": {"source": "./plugins/a"},
                                              "c": {"source": "./plugins/c"}}))
         self.assertTrue(check_listed(["a"], {"a": {"source": "./elsewhere"}}))
+        table = ("## Catalog\n\n| Plugin | Aim |\n|---|---|\n| `a` | x |\n| `b` | y |\n"
+                 "\n## Setup\n\n| `c` | not a catalog row |\n")
+        self.assertEqual(catalog_rows(table), ["a", "b"])
+        self.assertFalse(check_catalog(["a", "b"], catalog_rows(table)))
+        self.assertTrue(check_catalog(["a", "b", "c"], catalog_rows(table)))
+        self.assertTrue(check_catalog(["a"], catalog_rows(table)))
+        self.assertTrue(check_catalog(["a"], catalog_rows("# no catalog here\n")))
         for bad in ("hooks/x.py", "hooks.json", "skills/s/settings.json", "monitors/m.json"):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "p"
