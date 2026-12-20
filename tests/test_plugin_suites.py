@@ -11,12 +11,14 @@ so two plugins' same-named modules never share an interpreter, and no bytecode i
 Its stdin is /dev/null, so a suite that reads stdin gets end-of-file at once instead of
 blocking until the timeout. Each suite runs in its own session (process group); a suite
 that runs past TIMEOUT seconds has its whole group killed, so no process it started outlives
-the check (one that starts a session of its own leaves the group and is not reached). A
-suite that exits non-zero, or times out, fails the check, with the last TAIL_LINES lines of
-its output in the failure message (a note says when lines were trimmed). The environment
-is passed through, so a suite's own switches (an env variable it reads) work here as they
-do when the suite is run by hand. No list of suites to keep in step: a new plugin's suite
-is found by the glob.
+the check; a passing or failing suite's group is killed too, once the suite has exited. A
+process that starts a session of its own leaves the group and is not reached, but it
+cannot hold the check up: output goes to temporary files, not pipes. A suite that exits
+non-zero, or times out, fails the check, with the last TAIL_LINES lines of its output in
+the failure message (a note says when lines were trimmed). The environment is passed
+through, so a suite's own switches (an env variable it reads) work here as they do when the
+suite is run by hand. No list of suites to keep in step: a new plugin's suite is found by
+the glob.
 
 A test_*.py anywhere under plugins/ that no found suite would run (outside every suite
 directory, in a subdirectory of one that unittest discovery does not enter, or under a
@@ -80,13 +82,6 @@ def check_orphans(plugins_root, suites, rel_to):
             if f.is_file() and not any(discovered_by(f, s) for s in suites)]
 
 
-def text(out):
-    """Captured output as text: a TimeoutExpired carries bytes even when text=True."""
-    if out is None:
-        return ""
-    return out.decode(errors="replace") if isinstance(out, bytes) else out
-
-
 def tail(output, n=TAIL_LINES):
     """The last n lines of output, with a note first when lines were trimmed."""
     lines = output.splitlines()
@@ -96,23 +91,44 @@ def tail(output, n=TAIL_LINES):
             + "\n".join(lines[-n:]))
 
 
+def kill_group(pgid):
+    """SIGKILL every process left in group pgid; an empty group is not an error."""
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run_suite(suite, timeout=TIMEOUT):
     """Run one suite in its own subprocess and session, stdin from /dev/null; return (exit
-    code, combined output). The exit code is None when the suite ran past timeout seconds:
-    its whole process group is then killed, and the output is whatever it wrote first."""
+    code, combined output). The exit code is None when the suite ran past timeout seconds.
+
+    Output goes to temporary files, not pipes, so a process that left the group but still
+    holds the suite's output cannot keep this waiting: every path out returns within the
+    timeout plus the moment a killed process takes to die. Whether the suite passed, failed
+    or timed out, every process still in its group is then killed."""
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    proc = subprocess.Popen(
-        [sys.executable, "-B", "-m", "unittest", "discover", "-s", suite.name, "-q"],
-        cwd=suite.parent, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, start_new_session=True)
-    try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        # The suite is not yet reaped, so its pid is still its group's id.
-        os.killpg(proc.pid, signal.SIGKILL)
-        out, err = proc.communicate()
-        return None, text(out) + text(err)
-    return proc.returncode, out + err
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", suite.name, "-q"],
+            cwd=suite.parent, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+            start_new_session=True)
+        try:
+            code = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # Not yet reaped, so the suite's pid is still its group's id.
+            kill_group(proc.pid)
+            proc.wait()
+            code = None
+        else:
+            # Reaped, but a process left in the group keeps the group id in use, so it
+            # cannot have been reissued; with none left, there is nothing to kill.
+            kill_group(proc.pid)
+        output = b""
+        for f in (out, err):
+            f.seek(0)
+            output += f.read()
+    return code, output.decode(errors="replace")
 
 
 def check_suite(where, suite, timeout=TIMEOUT):
@@ -151,15 +167,26 @@ def write_suite(plugins_root, plugin, body):
 
 
 def alive(pid, wait=2.0):
-    """True when pid is still a live process after up to wait seconds; a zombie is gone."""
+    """True when pid is still a live process after up to wait seconds. Where /proc exists a
+    zombie counts as gone; elsewhere signal 0 says whether the pid exists at all."""
     deadline = time.monotonic() + wait
     while True:
-        try:
-            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
-        except (FileNotFoundError, ProcessLookupError):
-            return False
-        if state in ("Z", "X") or time.monotonic() >= deadline:
-            return state not in ("Z", "X")
+        stat = Path(f"/proc/{pid}/stat")
+        if Path("/proc/self/stat").exists():
+            try:
+                live = stat.read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+            except (FileNotFoundError, ProcessLookupError):
+                live = False
+        else:
+            try:
+                os.kill(pid, 0)
+                live = True
+            except ProcessLookupError:
+                live = False
+            except PermissionError:
+                live = True
+        if not live or time.monotonic() >= deadline:
+            return live
         time.sleep(0.05)
 
 
@@ -223,25 +250,53 @@ class Checks(unittest.TestCase):
                                     for p in problems), name)
 
     def test_timeout_reports_partial_output_and_kills_its_processes(self):
-        # The suite starts a helper process, records its pid, prints, then hangs on it.
+        # The suite starts two helpers and records their pids: one in its process group,
+        # one in a session of its own that still holds the suite's output. Then it prints
+        # and hangs. The check must return near the timeout, with the partial output, and
+        # the helper in the group must be gone; the other is out of reach by design.
+        with tempfile.TemporaryDirectory() as tmp:
+            pids = Path(tmp) / "helpers.pid"
+            suite = write_suite(
+                Path(tmp), "a",
+                "import subprocess, sys; "
+                "cmd = [sys.executable, '-c', 'import time; time.sleep(30)']; "
+                "p = subprocess.Popen(cmd); "
+                "q = subprocess.Popen(cmd, start_new_session=True); "
+                f"open({str(pids)!r}, 'w').write(f'{{p.pid}} {{q.pid}}'); "
+                "print('partial output', flush=True); p.wait()")
+            start = time.monotonic()
+            problems = check_suite("a", suite, timeout=2)
+            took = time.monotonic() - start
+            in_group, own_session = (int(x) for x in pids.read_text().split())
+            try:
+                self.assertLess(took, 2 + 3, "the check did not return near its timeout")
+                self.assertEqual(len(problems), 1)
+                self.assertIn("timed out after 2 s", problems[0])
+                self.assertIn("partial output", problems[0])
+                self.assertFalse(alive(in_group),
+                                 f"helper process {in_group} outlived the check")
+            finally:
+                for pid in (in_group, own_session):
+                    if alive(pid, wait=0):
+                        os.kill(pid, signal.SIGKILL)
+
+    def test_passing_suite_leaves_no_process(self):
         with tempfile.TemporaryDirectory() as tmp:
             pidfile = Path(tmp) / "helper.pid"
             suite = write_suite(
                 Path(tmp), "a",
                 "import subprocess, sys; "
-                "p = subprocess.Popen("
-                "[sys.executable, '-c', 'import time; time.sleep(60)']); "
-                f"open({str(pidfile)!r}, 'w').write(str(p.pid)); "
-                "print('partial output', flush=True); p.wait()")
-            problems = check_suite("a", suite, timeout=2)
+                "cmd = [sys.executable, '-c', 'import time; time.sleep(30)']; "
+                "p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, "
+                "stderr=subprocess.DEVNULL); "
+                f"open({str(pidfile)!r}, 'w').write(str(p.pid))")
+            problems = check_suite("a", suite)
             pid = int(pidfile.read_text())
             try:
-                self.assertEqual(len(problems), 1)
-                self.assertIn("timed out after 2 s", problems[0])
-                self.assertIn("partial output", problems[0])
+                self.assertEqual(problems, [])
                 self.assertFalse(alive(pid), f"helper process {pid} outlived the check")
             finally:
-                if alive(pid):
+                if alive(pid, wait=0):
                     os.kill(pid, signal.SIGKILL)
 
     def test_failure_output_is_trimmed_to_a_tail(self):
