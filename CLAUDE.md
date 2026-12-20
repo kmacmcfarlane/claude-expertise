@@ -144,7 +144,9 @@ it. How to factor plugins is being worked out under a follow-up.
 plugins/<name>/
   .claude-plugin/plugin.json
   skills/<name>/SKILL.md               # plus optional references/, scripts/, assets/
-tests/test_descriptions.py             # the repo's check
+  skills/<name>/scripts/tests/test_*.py  # a plugin's own suite, optional
+tests/test_descriptions.py             # the repo's check: the marketplace's shape
+tests/test_plugin_suites.py            # the repo's check: runs every plugin's own suite
 ```
 
 Skill reference paths are bare relative paths (`references/x.md`), no `./`. A new plugin
@@ -168,7 +170,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
 ```
 
 It holds the description lengths, the two description copies, the marketplace listing
-against `plugins/`, and the no-hooks, no-settings rule.
+against `plugins/`, and the no-hooks, no-settings rule. It also runs every plugin's own test
+suite: each directory matching `plugins/*/skills/*/scripts/tests/` that holds a `test_*.py`
+runs in its own subprocess, from its `scripts/` directory, as
+`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -q`, and a suite that
+fails fails the check. A plugin's suite goes at that path to be run; there is no list to
+add it to.
 
 ## Librarian
 Scope: whole repo (except .claude-sandbox/ and .claude/)
