@@ -25,14 +25,17 @@ merits.
 
 ## Principles
 
-| Principle | In short | Reference |
+| Principle | Read it when | Reference |
 |---|---|---|
-| Creating a second source of truth needs a good justification | Every copy of a fact can drift from its original; make one only for a named reason, and give it a named original, a sync or check, and a rule for which wins | `references/second-source-of-truth.md` |
+| Creating a second source of truth needs a good justification | a change copies, caches, mirrors or restates something already held elsewhere | `references/second-source-of-truth.md` |
+
+The "Read it when" column is a pointer for choosing a file, not the principle; where it
+and the reference file differ, the reference file wins.
 
 ### Adding a principle
 
 Each principle gets one file, `references/<short-name>.md`, and one row in the table
-above. A principle file has these sections, in this order:
+above; the row says when to read the file, not what the principle says. A principle file has these sections, in this order:
 
 - **Statement**: the principle in one sentence.
 - **What it covers**: the terms it uses, defined, with examples.
@@ -44,6 +47,27 @@ above. A principle file has these sections, in this order:
 
 State each principle once, in its file. Anything else that needs it points to the file
 rather than restating it (this is the second-source principle applied to this skill).
+
+## Example
+
+A change adds `MAX_UPLOAD_MB = 25` to a web client's form validation; the server's
+configuration already holds the upload limit, also 25.
+
+1. **Find.** The client now holds a fact the server config already holds, so the
+   second-source principle governs; read `references/second-source-of-truth.md`.
+2. **Scope.** A constant duplicated across files is inside it. It is one fact, not two
+   values equal by coincidence: both are the server's upload limit and change together.
+3. **Exceptions.** Checking in the browser saves uploading a large file only to have it
+   rejected, but that needs the value in the client, not a second copy of it: the client
+   can read the limit from the server at load time, or from a constant generated from the
+   server config. No justification fits.
+4. **Recommend.** Advise dropping the copy for one of those, naming the principle and the
+   cost it predicts here: when the server limit is raised, the client keeps rejecting
+   files the server would accept. Had the build had no way to get the value (the tooling
+   requires it), the copy could stay, carrying a comment naming the server config as the
+   original, a test that fails when the two differ, and the rule that the server wins.
+5. **None fits.** Not reached here. Had the question been the colour of the upload
+   button, no principle here would govern it, and the advice would say so.
 
 ## Platform skills
 
