@@ -172,10 +172,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
 It holds the description lengths, the two description copies, the marketplace listing
 against `plugins/`, and the no-hooks, no-settings rule. It also runs every plugin's own test
 suite: each directory matching `plugins/*/skills/*/scripts/tests/` that holds a `test_*.py`
-runs in its own subprocess, from its `scripts/` directory, as
-`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -q`, and a suite that
-fails fails the check. A plugin's suite goes at that path to be run; there is no list to
-add it to.
+runs in its own subprocess, from its `scripts/` directory, under the interpreter that runs
+the check (not a bare `python3` from `PATH`), as
+`PYTHONDONTWRITEBYTECODE=1 <interpreter> -B -m unittest discover -s tests -q`, with stdin
+from `/dev/null`. A suite that fails or times out fails the check, with the tail of its
+output. A plugin's suite goes at that path to be run; there is no list to add it to, and a
+`test_*.py` under `plugins/` that no suite would run fails the check.
 
 ## Librarian
 Scope: whole repo (except .claude-sandbox/ and .claude/)
