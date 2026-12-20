@@ -169,3 +169,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q
 
 It holds the description lengths, the two description copies, the marketplace listing
 against `plugins/`, and the no-hooks, no-settings rule.
+
+## Librarian
+Scope: whole repo (except .claude-sandbox/ and .claude/)
+Push: main
